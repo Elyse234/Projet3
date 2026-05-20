@@ -202,13 +202,28 @@ function displayModalGallery() {
     container.innerHTML = ""
     //boucle sur touts les projets 
     allWorks.forEach(work => {
+        const figure=document.createElement("figure")
         //creation d'un element image 
         const img = document.createElement("img")
         //source d'image
         img.src = work.imageUrl
+        img.alt=work.title
         //ajout dans la galerie
-        container.appendChild(img)
+//icone de suppression
+const trash=document.createElement("button")
+//ajouter css 
+trash.classList.add("delete-btn")
+trash.innerHTML='<i class="fa-regular fa-trash-can"></i>'
+trash.addEventListener("click",()=>{
+    deleteWork(work.id)
+})
+   
+    figure.appendChild(img)
+    figure.appendChild(trash)
+        container.appendChild(figure)
+
     }
+    
     )
 
 }
@@ -222,6 +237,30 @@ function resetModal() {
 //preview image upload
 const inputFile = document.getElementById("image")
 const titleInput = document.getElementById("title_image")
+const categorySelect = document.getElementById("category")
+const validateBtn = document.querySelector(".valider")
+
+// bouton désactivé au départ
+validateBtn.disabled = true
+
+function updateSubmitButton() {
+    const hasTitle = titleInput.value.trim() !== ""
+    const hasCategory = categorySelect.value !== ""
+    const hasImage = inputFile.files.length > 0
+
+    if (hasTitle && hasCategory && hasImage) {
+        validateBtn.disabled = false
+        validateBtn.classList.add("active")
+    } else {
+        validateBtn.disabled = true
+        validateBtn.classList.remove("active")
+    }
+}
+
+// écoute des changements
+titleInput.addEventListener("input", updateSubmitButton)
+categorySelect.addEventListener("change", updateSubmitButton)
+inputFile.addEventListener("change", updateSubmitButton)
 //zone preview
 const preview = document.getElementById("preview")
 const uploadContent = document.querySelector(".uplaod-content")
@@ -229,11 +268,7 @@ const uploadContent = document.querySelector(".uplaod-content")
 inputFile.addEventListener("change", () => {
     const file = inputFile.files[0]//recuperer le fichier 
     if (!file) return;//si aucun fichier ->stop
-    //enleve extension du nom de fichier 
-    let name = file.name
-    name = name.substring(0, name.lastIndexOf("."))
-    //met le nom de le champs titre 
-    titleInput.value = name
+   
     //lecture du fichier image 
     const reader = new FileReader()
     reader.onload = (e) => {
@@ -266,5 +301,104 @@ function fillCategorySelect() {
         select.appendChild(option)
     })
 }
+//fonction qui supprime un projet
+async function deleteWork(id){
+    try{
+        const token=localStorage.getItem("token");
+        const response=await fetch(`http://localhost:5678/api/works/${id}`,
+        {
+            method:"DELETE",
+            headers:{Authorization:`Bearer ${token}`
+        }
+            });
+            if(!response.ok){
+                throw new Error("Suppression echouée")
+            }
+            //mise à jour des données
+            allWorks=allWorks.filter(work=>work.id!==id);
+            //mise à jour dans la galerie principale 
+            // figureElement.remove()
+                  displayWorks(allWorks)
+            // //mise a jour dans la galerie modale 
+             displayModalGallery();
+        
+        }
+        catch(error){
+            console.log("Erreur suppression:",error)
+        }   
+}
+//validation formulaore 
+function validateForm(){
+    const title=document.getElementById("title_image")
+       const category=document.getElementById ("category")
+       const image=document.getElementById("image")
+       const errorMessage=document.getElementById("form-error")
 
+       let isValid=true//variable qui indique si le formulaire est valide ou non 
+       errorMessage.textContent=""
+       errorMessage.classList.add("hidden")
+        if(title.value.trim()===""){
+            title.classList.add("input-error")
+                isValid=false
+            
+        }
+        if(category.value===""){
+             category.classList.add("input-error")
+                isValid=false
+        }
+        if(!image.files[0]){//verifie si aucune image n'est sélectionnée 
+        errorMessage.textContent="Veuillez ajouter une image"  
+        errorMessage.classList.remove("hidden")
+        isValid=false  
+        }
+        if(!isValid && errorMessage.textContent===""){
+            errorMessage.textContent="Veuillez remplir tous les champs"
+            errorMessage.classList.remove("hidden")
+        }
+        return isValid;
+
+}
+
+//l'ajout d'un projet 
+async function addWork(){
+    const token=localStorage.getItem("token")
+    const formData=new FormData()
+    formData.append("title",document.getElementById("title_image").value)
+    formData.append("category",document.getElementById("category").value)
+    formData.append("image",document.getElementById("image").files[0])
+    try{
+        const response=await fetch(`http://localhost:5678/api/works`,{
+            method:"POST",
+            headers:{
+                Authorization:`Bearer ${token}`
+            },
+            body:formData//envoie des données(titre,categorie,image)
+        })
+        if(!response.ok){
+            throw new Error("Erreur de l'api:",error);
+        }
+        const newWork=await response.json()
+        //mise à jour de l'interface
+        allWorks.push(newWork)
+        displayWorks(allWorks);
+        displayModalGallery()
+        resetModal();
+        closeModal();
+    }
+    catch(error){
+        console.log(error);
+         document.getElementById("form-error").textContent="Erreur lors de l'envoi"
+    document.getElementById("form-error").classList.remove("hidden")
+    }
+}
+   
+
+    //ecoute le clic sur le bouton "valider"
+    document.querySelector(".valider").addEventListener("click",(e)=>{
+        e.preventDefault()//empeche le rechargement de la page
+        if(validateForm()){
+        addWork()
+        }
+    }
+    )
 
